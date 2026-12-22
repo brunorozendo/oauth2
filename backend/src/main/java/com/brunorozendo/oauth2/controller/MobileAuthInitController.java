@@ -50,6 +50,10 @@ public class MobileAuthInitController {
 
     private static final int COOKIE_MAX_AGE_SECONDS = 600;
 
+    /** false only for local dev over plain http (see app.jwt.cookie-secure). */
+    @org.springframework.beans.factory.annotation.Value("${app.jwt.cookie-secure:true}")
+    private boolean cookieSecure;
+
     @GetMapping("/{client}/keycloak")
     public RedirectView startMobileKeycloakFlow(
             @PathVariable("client") String client,
@@ -85,13 +89,13 @@ public class MobileAuthInitController {
 
         // Preserve the existing ?client=… session capture too so a single
         // change rolls out gracefully alongside older app builds.
-        return new RedirectView("/oauth2/authorization/keycloak?client=" + client);
+        return new RedirectView("/oauth2/authorization/keycloak?client=" + client, false);
     }
 
-    private static void setCookie(HttpServletResponse response, String name, String value) {
+    private void setCookie(HttpServletResponse response, String name, String value) {
         Cookie cookie = new Cookie(name, value);
         cookie.setHttpOnly(true);
-        cookie.setSecure(true);
+        cookie.setSecure(cookieSecure);
         cookie.setPath("/");
         cookie.setMaxAge(COOKIE_MAX_AGE_SECONDS);
         cookie.setAttribute("SameSite", "Lax");

@@ -57,6 +57,9 @@ app:
     # eventually expires on its own.
     refresh-expiration-seconds: ${JWT_REFRESH_EXPIRATION_SECONDS:2592000}
     cookie-name: AUTH_TOKEN
+    # Browsers drop Secure cookies sent over plain http (only "localhost" is
+    # exempt), so local dev on http://local.*.brunorozendo.dev sets this false.
+    cookie-secure: ${JWT_COOKIE_SECURE:true}
   auth:
     # Comma-separated extra origins permitted to POST /api/auth/exchange
     # and /api/auth/refresh. The web SPA at https://anotadissimo.app and

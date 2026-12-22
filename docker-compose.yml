@@ -1,4 +1,8 @@
-version: '3.8'
+# Local development stack. Before the first run:
+#   1. /etc/hosts:  127.0.0.1 local.frontend.brunorozendo.dev local.backend.brunorozendo.dev
+#   2. cp .env.example .env   and fill KEYCLOAK_CLIENT_SECRET
+#   3. docker compose up --build      (or: podman compose up --build)
+# Then open http://local.frontend.brunorozendo.dev:8631 — see README.md.
 
 services:
   backend:
@@ -9,12 +13,17 @@ services:
     ports:
       - "9103:9103"
     environment:
-      KEYCLOAK_CLIENT_ID: oauth2-example
-      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
+      # Keycloak client for local dev only (its redirect URI is the local one below)
+      KEYCLOAK_CLIENT_ID: oauth2-example-local
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?set KEYCLOAK_CLIENT_SECRET in .env}
       KEYCLOAK_ISSUER_URI: https://auth.brunorozendo.dev/realms/master
-      BACKEND_REDIRECT_URI: http://localhost:9103/login/oauth2/code/keycloak
-      FRONTEND_ORIGIN: http://localhost:8631
-      JWT_SECRET: ${JWT_SECRET:-default-dev-secret-must-be-at-least-32-bytes-long!!}
+      # Where Keycloak sends the browser back after login (must match the client config)
+      BACKEND_REDIRECT_URI: http://local.backend.brunorozendo.dev:9103/login/oauth2/code/keycloak
+      # Allowed CORS origin + where the backend redirects after login
+      FRONTEND_ORIGIN: http://local.frontend.brunorozendo.dev:8631
+      # Plain http locally, so the auth cookie can't be Secure
+      JWT_COOKIE_SECURE: "false"
+      JWT_SECRET: ${JWT_SECRET:-local-dev-secret-must-be-at-least-32-bytes-long!!}
     networks:
       - oauth2-network
 

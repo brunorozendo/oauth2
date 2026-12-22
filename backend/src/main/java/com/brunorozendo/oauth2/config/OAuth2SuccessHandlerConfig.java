@@ -54,7 +54,7 @@ public class OAuth2SuccessHandlerConfig {
             // email_verified, given_name, family_name. No "picture" by default.
             String email   = (String) attributes.getOrDefault("email",              "unknown@example.com");
             String name    = (String) attributes.getOrDefault("name",               (String) attributes.getOrDefault("preferred_username", "Unknown User"));
-            String picture = (String) attributes.getOrDefault("picture",            "/assets/default-avatar.png");
+            String picture = (String) attributes.getOrDefault("picture",            "/assets/default-avatar.svg");
             Object sub     = attributes.getOrDefault("sub",                         "unknown");
             Object emailOk = attributes.getOrDefault("email_verified",              false);
 
@@ -88,9 +88,9 @@ public class OAuth2SuccessHandlerConfig {
             }
 
             // Clear all auth-flow cookies on the way out.
-            clearCookie(response, MobileAuthInitController.CLIENT_COOKIE_NAME);
-            clearCookie(response, MobileAuthInitController.CHALLENGE_COOKIE_NAME);
-            clearCookie(response, MobileAuthInitController.CHALLENGE_METHOD_COOKIE_NAME);
+            clearCookie(response, MobileAuthInitController.CLIENT_COOKIE_NAME, jwtConfig.isCookieSecure());
+            clearCookie(response, MobileAuthInitController.CHALLENGE_COOKIE_NAME, jwtConfig.isCookieSecure());
+            clearCookie(response, MobileAuthInitController.CHALLENGE_METHOD_COOKIE_NAME, jwtConfig.isCookieSecure());
             if (request.getSession(false) != null) {
                 request.getSession(false).invalidate();
             }
@@ -147,11 +147,11 @@ public class OAuth2SuccessHandlerConfig {
         return baseUri + sep + query;
     }
 
-    private static void clearCookie(HttpServletResponse response, String name) {
+    private static void clearCookie(HttpServletResponse response, String name, boolean secure) {
         Cookie clear = new Cookie(name, "");
         clear.setPath("/");
         clear.setMaxAge(0);
-        clear.setSecure(true);
+        clear.setSecure(secure);
         clear.setHttpOnly(true);
         clear.setAttribute("SameSite", "Lax");
         response.addCookie(clear);

@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // Fetch user info from backend (T025, T024)
 async function fetchUserInfo() {
     try {
-        const response = await fetch('https://backend.brunorozendo.dev/api/auth/user', {
+        const response = await fetch(`${window.APP_CONFIG.backendUrl}/api/auth/user`, {
             method: 'GET',
             credentials: 'include'  // Include session cookie
         });
@@ -104,7 +104,7 @@ async function refreshToken() {
         refreshButton.disabled = true;
         refreshButton.textContent = 'Refreshing...';
 
-        const response = await fetch('https://backend.brunorozendo.dev/api/auth/refresh', {
+        const response = await fetch(`${window.APP_CONFIG.backendUrl}/api/auth/refresh`, {
             method: 'POST',
             credentials: 'include'
         });
@@ -138,7 +138,7 @@ async function refreshToken() {
 // Logout (T038)
 async function logout() {
     try {
-        await fetch('https://backend.brunorozendo.dev/api/auth/logout', {
+        await fetch(`${window.APP_CONFIG.backendUrl}/api/auth/logout`, {
             method: 'POST',
             credentials: 'include'
         });

@@ -42,16 +42,19 @@ public class JwtConfig {
     private final int accessExpirationSeconds;
     private final int refreshExpirationSeconds;
     private final String cookieName;
+    private final boolean cookieSecure;
 
     public JwtConfig(
             @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.expiration-seconds}") int accessExpirationSeconds,
             @Value("${app.jwt.refresh-expiration-seconds:2592000}") int refreshExpirationSeconds,
-            @Value("${app.jwt.cookie-name}") String cookieName) {
+            @Value("${app.jwt.cookie-name}") String cookieName,
+            @Value("${app.jwt.cookie-secure:true}") boolean cookieSecure) {
         this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.accessExpirationSeconds = accessExpirationSeconds;
         this.refreshExpirationSeconds = refreshExpirationSeconds;
         this.cookieName = cookieName;
+        this.cookieSecure = cookieSecure;
     }
 
     /** Mints an access token. Claims may NOT contain {@code typ} (we set it). */
@@ -114,7 +117,7 @@ public class JwtConfig {
     public Cookie createAuthCookie(String token) {
         Cookie cookie = new Cookie(cookieName, token);
         cookie.setHttpOnly(true);
-        cookie.setSecure(true);
+        cookie.setSecure(cookieSecure);
         cookie.setPath("/");
         cookie.setMaxAge(accessExpirationSeconds);
         cookie.setAttribute("SameSite", "Lax");
@@ -124,11 +127,15 @@ public class JwtConfig {
     public Cookie createClearCookie() {
         Cookie cookie = new Cookie(cookieName, "");
         cookie.setHttpOnly(true);
-        cookie.setSecure(true);
+        cookie.setSecure(cookieSecure);
         cookie.setPath("/");
         cookie.setMaxAge(0);
         cookie.setAttribute("SameSite", "Lax");
         return cookie;
+    }
+
+    public boolean isCookieSecure() {
+        return cookieSecure;
     }
 
     public String getCookieName() {

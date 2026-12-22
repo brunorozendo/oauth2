@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
         loginButton.addEventListener('click', () => {
             console.debug('Login button clicked, redirecting to OAuth2 authorization');
             // Redirect to Spring Security's auto-generated OAuth2 login endpoint
-            window.location.href = 'https://backend.brunorozendo.dev/oauth2/authorization/keycloak';
+            window.location.href = `${window.APP_CONFIG.backendUrl}/oauth2/authorization/keycloak`;
         });
     }
 
