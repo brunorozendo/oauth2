@@ -50,8 +50,8 @@ public class MobileAuthInitController {
 
     private static final int COOKIE_MAX_AGE_SECONDS = 600;
 
-    @GetMapping("/{client}/google")
-    public RedirectView startMobileGoogleFlow(
+    @GetMapping("/{client}/keycloak")
+    public RedirectView startMobileKeycloakFlow(
             @PathVariable("client") String client,
             @RequestParam(value = "code_challenge", required = false) String codeChallenge,
             @RequestParam(value = "code_challenge_method", required = false) String codeChallengeMethod,
@@ -85,7 +85,7 @@ public class MobileAuthInitController {
 
         // Preserve the existing ?client=… session capture too so a single
         // change rolls out gracefully alongside older app builds.
-        return new RedirectView("/oauth2/authorization/google?client=" + client, false);
+        return new RedirectView("/oauth2/authorization/keycloak?client=" + client);
     }
 
     private static void setCookie(HttpServletResponse response, String name, String value) {

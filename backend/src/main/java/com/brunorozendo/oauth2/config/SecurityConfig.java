@@ -84,11 +84,8 @@ public class SecurityConfig {
         DefaultOAuth2AuthorizationRequestResolver delegate = new DefaultOAuth2AuthorizationRequestResolver(
                 clientRegistrationRepository, "/oauth2/authorization");
 
-        delegate.setAuthorizationRequestCustomizer(authorizationRequest ->
-                authorizationRequest.additionalParameters(params -> {
-                    params.put("access_type", "offline");
-                    params.put("prompt", "select_account");
-                }));
+        // No provider-specific customization needed for Keycloak — PKCE (S256)
+        // is enforced by the client config in Keycloak itself.
 
         return new OAuth2AuthorizationRequestResolver() {
             @Override

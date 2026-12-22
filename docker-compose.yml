@@ -8,8 +8,13 @@ services:
     container_name: oauth2-backend
     ports:
       - "9103:9103"
-    env_file:
-      - .env
+    environment:
+      KEYCLOAK_CLIENT_ID: oauth2-example
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
+      KEYCLOAK_ISSUER_URI: https://auth.brunorozendo.dev/realms/master
+      BACKEND_REDIRECT_URI: http://localhost:9103/login/oauth2/code/keycloak
+      FRONTEND_ORIGIN: http://localhost:8631
+      JWT_SECRET: ${JWT_SECRET:-default-dev-secret-must-be-at-least-32-bytes-long!!}
     networks:
       - oauth2-network
 

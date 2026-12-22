@@ -4,7 +4,7 @@
 
 - **Backend:** https://backend.brunorozendo.dev (Java Spring Boot)
 - **Frontend:** https://frontend.brunorozendo.dev
-- **OAuth2 Provider:** Google
+- **OAuth2 Provider:** Keycloak (https://auth.brunorozendo.dev)
 - **Grant Type:** Authorization Code + PKCE
 - **Protocol:** OpenID Connect (OIDC)
 

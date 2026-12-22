@@ -10,18 +10,17 @@ spring:
     oauth2:
       client:
         registration:
-          google:
-            client-id: ${GOOGLE_CLIENT_ID}
-            client-secret: ${GOOGLE_CLIENT_SECRET}
+          keycloak:
+            client-id: ${KEYCLOAK_CLIENT_ID:oauth2-example}
+            client-secret: ${KEYCLOAK_CLIENT_SECRET}
             scope: openid,email,profile
-            redirect-uri: ${BACKEND_REDIRECT_URI:https://backend.brunorozendo.dev/login/oauth2/code/google}
+            redirect-uri: ${BACKEND_REDIRECT_URI:https://backend.brunorozendo.dev/login/oauth2/code/keycloak}
             authorization-grant-type: authorization_code
         provider:
-          google:
-            authorization-uri: https://accounts.google.com/o/oauth2/v2/auth
-            token-uri: https://oauth2.googleapis.com/token
-            user-info-uri: https://www.googleapis.com/oauth2/v3/userinfo
-            jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs
+          keycloak:
+            issuer-uri: ${KEYCLOAK_ISSUER_URI:https://auth.brunorozendo.dev/realms/master}
+            # Spring auto-discovers all endpoints from issuer-uri/.well-known/openid-configuration:
+            # authorization-uri, token-uri, user-info-uri, jwk-set-uri
 
 app:
   frontend:

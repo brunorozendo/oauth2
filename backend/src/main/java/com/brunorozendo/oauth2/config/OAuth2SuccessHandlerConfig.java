@@ -50,11 +50,13 @@ public class OAuth2SuccessHandlerConfig {
             OAuth2User oauth2User = (OAuth2User) authentication.getPrincipal();
             Map<String, Object> attributes = oauth2User.getAttributes();
 
-            String email   = (String) attributes.getOrDefault("email",          "unknown@example.com");
-            String name    = (String) attributes.getOrDefault("name",            "Unknown User");
-            String picture = (String) attributes.getOrDefault("picture",         "/assets/default-avatar.png");
-            Object sub     = attributes.getOrDefault("sub",                      "unknown");
-            Object emailOk = attributes.getOrDefault("email_verified",           false);
+            // Keycloak attributes: sub (UUID), email, name, preferred_username,
+            // email_verified, given_name, family_name. No "picture" by default.
+            String email   = (String) attributes.getOrDefault("email",              "unknown@example.com");
+            String name    = (String) attributes.getOrDefault("name",               (String) attributes.getOrDefault("preferred_username", "Unknown User"));
+            String picture = (String) attributes.getOrDefault("picture",            "/assets/default-avatar.png");
+            Object sub     = attributes.getOrDefault("sub",                         "unknown");
+            Object emailOk = attributes.getOrDefault("email_verified",              false);
 
             Map<String, Object> userClaims = new LinkedHashMap<>();
             userClaims.put("sub",           sub);
