@@ -1,8 +1,9 @@
 # Local development stack. Before the first run:
 #   1. /etc/hosts:  127.0.0.1 local.frontend.brunorozendo.dev local.backend.brunorozendo.dev
-#   2. cp .env.example .env   and fill KEYCLOAK_CLIENT_SECRET
-#   3. docker compose up --build      (or: podman compose up --build)
-# Then open http://local.frontend.brunorozendo.dev:8631 — see README.md.
+#   2. ./certs/generate.sh   and trust certs/ca/ca.crt on your machine (README)
+#   3. cp .env.example .env   and fill KEYCLOAK_CLIENT_SECRET
+#   4. docker compose up --build      (or: podman compose up --build)
+# Then open https://local.frontend.brunorozendo.dev:8631 — see README.md.
 
 services:
   backend:
@@ -12,17 +13,22 @@ services:
     container_name: oauth2-backend
     ports:
       - "9103:9103"
+    volumes:
+      - ./certs/backend:/certs:ro,z
     environment:
       # Keycloak client for local dev only (its redirect URI is the local one below)
       KEYCLOAK_CLIENT_ID: oauth2-example-local
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?set KEYCLOAK_CLIENT_SECRET in .env}
       KEYCLOAK_ISSUER_URI: https://auth.brunorozendo.dev/realms/master
       # Where Keycloak sends the browser back after login (must match the client config)
-      BACKEND_REDIRECT_URI: http://local.backend.brunorozendo.dev:9103/login/oauth2/code/keycloak
+      BACKEND_REDIRECT_URI: https://local.backend.brunorozendo.dev:9103/login/oauth2/code/keycloak
       # Allowed CORS origin + where the backend redirects after login
-      FRONTEND_ORIGIN: http://local.frontend.brunorozendo.dev:8631
-      # Plain http locally, so the auth cookie can't be Secure
-      JWT_COOKIE_SECURE: "false"
+      FRONTEND_ORIGIN: https://local.frontend.brunorozendo.dev:8631
+      # HTTPS on :9103 with the certificate from certs/generate.sh
+      # (production has no SSL here: the Cloudflare Tunnel terminates TLS)
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_CERTIFICATE: file:/certs/backend.crt
+      SERVER_SSL_CERTIFICATE_PRIVATE_KEY: file:/certs/backend.pkcs8
       JWT_SECRET: ${JWT_SECRET:-local-dev-secret-must-be-at-least-32-bytes-long!!}
     networks:
       - oauth2-network
@@ -34,6 +40,10 @@ services:
     container_name: oauth2-frontend
     ports:
       - "8631:8631"
+    volumes:
+      # HTTPS on :8631 (replaces the image's plain-http nginx.conf)
+      - ./frontend/nginx.local-https.conf:/etc/nginx/conf.d/default.conf:ro,z
+      - ./certs/frontend:/etc/nginx/certs:ro,z
     depends_on:
       - backend
     networks:

@@ -6,11 +6,11 @@ A small, complete login flow to learn OAuth 2.0 / OpenID Connect from:
 - **backend/** (Spring Boot, port 9103): a *confidential client*. It runs the Authorization Code + PKCE flow with Keycloak, then issues its own JWT in an HttpOnly cookie.
 - **frontend/** (static HTML/JS on nginx, port 8631): a login page and a dashboard that calls the backend.
 
-The deep dive on each step is in [oauth2.md](oauth2.md).
+Locally everything runs over HTTPS with certificates from your own local CA, just like production. The deep dive on each step is in [oauth2.md](oauth2.md).
 
 ## Run it locally
 
-You need Docker (or Podman) and internet access (Keycloak is remote).
+You need Docker (or Podman), OpenSSL, and internet access (Keycloak is remote). On Windows, run the commands in Git Bash, which ships with both bash and OpenSSL.
 
 **1. Point the two local names at your machine.** Add this line to your hosts file:
 
@@ -23,22 +23,50 @@ You need Docker (or Podman) and internet access (Keycloak is remote).
 
 Check it: `ping local.backend.brunorozendo.dev` must answer from `127.0.0.1`.
 
-**2. Add the client secret.**
+**2. Create the certificates.**
+
+```bash
+./certs/generate.sh
+```
+
+It follows the steps from [brunorozendo/self-signed-certificate](https://github.com/brunorozendo/self-signed-certificate): one CA (`certs/ca/ca.crt`), then one certificate for the backend and one for the frontend, both signed by that CA. Running it again keeps your CA and renews the two app certificates.
+
+**3. Trust the local CA** (once per machine). See [Trust the local CA](#trust-the-local-ca) below. Only the CA needs installing: the app certificates are trusted because the CA signed them.
+
+**4. Add the client secret.**
 
 ```bash
 cp .env.example .env
 # put the secret of the Keycloak client "oauth2-example-local" in KEYCLOAK_CLIENT_SECRET
 ```
 
-**3. Start both apps.**
+**5. Start both apps.**
 
 ```bash
 docker compose up --build        # or: podman compose up --build
 ```
 
-The first build downloads Gradle and dependencies, so it takes a few minutes.
+The first build downloads Gradle and dependencies, so it takes a few minutes. It's ready when the log shows `Started OAuth2Application`.
 
-**4. Log in.** Open http://local.frontend.brunorozendo.dev:8631 and click **Sign in with Keycloak**.
+**6. Log in.** Open https://local.frontend.brunorozendo.dev:8631 and click **Sign in with Keycloak**. The padlock should show no warning.
+
+## Trust the local CA
+
+Pick your system. Restart the browser afterwards.
+
+| System | Command |
+|---|---|
+| Fedora / RHEL | `sudo cp certs/ca/ca.crt /etc/pki/ca-trust/source/anchors/oauth2-example-local-ca.pem && sudo update-ca-trust` |
+| Debian / Ubuntu | `sudo cp certs/ca/ca.crt /usr/local/share/ca-certificates/oauth2-example-local-ca.crt && sudo update-ca-certificates` |
+| macOS | `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain certs/ca/ca.crt` |
+| Windows (PowerShell as Administrator) | `certutil -addstore -f Root certs\ca\ca.crt` |
+
+Browsers with their own certificate store:
+
+- **Firefox**: Settings → Privacy & Security → Certificates → View Certificates → Authorities → Import `certs/ca/ca.crt`, and tick "Trust this CA to identify websites".
+- **Chrome / Chromium on Linux**, if it still warns after the system step: `certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n oauth2-example-local-ca -i certs/ca/ca.crt` (from the `nss-tools` / `libnss3-tools` package).
+
+> **Keep `certs/ca/ca.pkcs8` private.** Once your machine trusts the CA, anyone holding that key can make a certificate your browser accepts for *any* website. That is why each developer generates their own CA and nothing under `certs/` except the config files is committed. To undo: delete the file you copied and re-run `update-ca-trust` / `update-ca-certificates` (macOS: remove "OAuth2 Example Local CA" in Keychain Access; Windows: `certutil -delstore Root "OAuth2 Example Local CA"`).
 
 ## What happens when you click the button
 
@@ -57,10 +85,12 @@ Things to notice:
 
 | | Local | Production |
 |---|---|---|
-| Frontend | http://local.frontend.brunorozendo.dev:8631 | https://frontend.brunorozendo.dev |
-| Backend | http://local.backend.brunorozendo.dev:9103 | https://backend.brunorozendo.dev |
+| Frontend | https://local.frontend.brunorozendo.dev:8631 | https://frontend.brunorozendo.dev |
+| Backend | https://local.backend.brunorozendo.dev:9103 | https://backend.brunorozendo.dev |
+| Who serves TLS | the apps themselves, with `certs/` (Spring Boot `SERVER_SSL_*`, nginx `nginx.local-https.conf`) | the Cloudflare Tunnel; the apps behind it speak plain http |
+| Certificate | your local CA (trusted only on your machine) | public (trusted everywhere) |
 | Keycloak client | `oauth2-example-local` | `oauth2-example` |
-| Auth cookie `Secure` | off (`JWT_COOKIE_SECURE=false`, plain http) | on |
+| Auth cookie | `Secure; HttpOnly; SameSite=Lax` | same |
 
 - The frontend picks its backend from the hostname in [frontend/src/js/config.js](frontend/src/js/config.js).
 - The backend reads everything else from environment variables ([docker-compose.yml](docker-compose.yml), [application.yml](backend/src/main/resources/application.yml)).
@@ -73,8 +103,11 @@ Why the custom names instead of `localhost`? Keycloak only redirects to URIs reg
 
 ## Troubleshooting
 
-- **Keycloak says "Invalid parameter: redirect_uri"**: the backend isn't on `http://local.backend.brunorozendo.dev:9103`. Open the frontend by that exact name and port, not `localhost`.
-- **Back on the login page after signing in, with `?error=session_expired`**: the cookie was dropped. Check that `JWT_COOKIE_SECURE` is `false` locally.
-- **Backend exits at startup**: it fetches Keycloak's discovery document on boot. Check `curl https://auth.brunorozendo.dev/realms/master/.well-known/openid-configuration`.
-- **`set KEYCLOAK_CLIENT_SECRET in .env`**: step 2 was skipped.
+- **"Your connection is not private" / `NET::ERR_CERT_AUTHORITY_INVALID`**: the CA isn't trusted yet (step 3), or the browser wasn't restarted, or it's Firefox/Chrome on Linux with their own store (see the bullets under the table).
+- **`NET::ERR_CERT_COMMON_NAME_INVALID`**: you opened a name the certificate doesn't cover. Use exactly `local.frontend.brunorozendo.dev` / `local.backend.brunorozendo.dev`.
+- **The dashboard loads, but the profile shows "Error loading profile"**: the browser trusts the frontend but not the backend yet. Open https://local.backend.brunorozendo.dev:9103/actuator/health once; it should load with no warning.
+- **Backend exits with "Error reading certificate or key from file 'file:/certs/backend.crt'"** (caused by `FileNotFoundException`): step 2 was skipped. Run `./certs/generate.sh`.
+- **Keycloak says "Invalid parameter: redirect_uri"**: the backend isn't on `https://local.backend.brunorozendo.dev:9103`. Open the frontend by that exact name and port, not `localhost` or `http://`.
+- **Backend exits at startup** (other errors): it fetches Keycloak's discovery document on boot. Check `curl https://auth.brunorozendo.dev/realms/master/.well-known/openid-configuration`.
+- **`set KEYCLOAK_CLIENT_SECRET in .env`**: step 4 was skipped.
 - **Code change not showing up (Podman)**: `podman compose up --build` rebuilds the image but keeps the old container. Add `--force-recreate`. Docker Compose recreates on its own.
