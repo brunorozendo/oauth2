@@ -97,9 +97,30 @@ Things to notice:
 
 Why the custom names instead of `localhost`? Keycloak only redirects to URIs registered on the client, and the frontend and backend share the parent domain `brunorozendo.dev`, which keeps the cookie same-site, just like production.
 
-## Known issues
+## Keeping the session alive
 
-- **"Refresh Now" logs you out** (production too). The dashboard POSTs to `/api/auth/refresh` with no body, but that endpoint expects a refresh token in the body, which the cookie login never hands out. The backend answers 400 and the page goes back to the login. The automatic refresh at the end of the countdown (1 hour) does the same.
+![Refresh and logout](diagrams/02-refresh-and-logout.svg)
+
+Source: [diagrams/02-refresh-and-logout.puml](diagrams/02-refresh-and-logout.puml).
+
+The access token lives 1 hour. The dashboard counts down, and at 0 (or when you click **Refresh Now**) it calls `POST /api/auth/session/refresh`. The backend reads the refresh token from its cookie and answers with a new pair of cookies.
+
+| Cookie | Holds | Lifetime | Sent to |
+|---|---|---|---|
+| `AUTH_TOKEN` | access token (who you are) | 1 hour | every request to the backend (`Path=/`) |
+| `REFRESH_TOKEN` | refresh token (permission to get a new access token) | 30 days | only `/api/auth/session/...` (`Path=/api/auth/session`) |
+
+Things to notice:
+
+- Both cookies are `HttpOnly`, so a script injected into the page (XSS) can't read and steal them. The dashboard only ever learns `expiresAt`.
+- The refresh token stays out of normal API calls thanks to its `Path`. The less often a long-lived secret travels, the less often it can leak.
+- Every refresh gives you a new refresh token too (rotation). The tokens carry a `typ` claim, so an access token pasted into the refresh cookie is rejected.
+- Mobile and extension clients don't use cookies. They call the body-based `/api/auth/exchange` and `/api/auth/refresh` from `AuthExchangeController`.
+
+Limits of this example, worth discussing:
+
+- **Logging out doesn't revoke tokens.** The tokens are stateless JWTs, and the server keeps no list of them. Logout deletes the cookies from the browser, but a copied refresh token stays valid until it expires, and so does the previous one after a rotation. Real systems store a token id (`jti`) on the server to revoke tokens and to detect a reused one.
+- **Logging out of the app doesn't log you out of Keycloak.** Keycloak keeps its own session, so the next "Sign in" comes straight back without asking for the password. That is single sign-on working as designed. A full logout also redirects to Keycloak's `end_session_endpoint`.
 
 ## Troubleshooting
 
@@ -110,4 +131,6 @@ Why the custom names instead of `localhost`? Keycloak only redirects to URIs reg
 - **Keycloak says "Invalid parameter: redirect_uri"**: the backend isn't on `https://local.backend.brunorozendo.dev:9103`. Open the frontend by that exact name and port, not `localhost` or `http://`.
 - **Backend exits at startup** (other errors): it fetches Keycloak's discovery document on boot. Check `curl https://auth.brunorozendo.dev/realms/master/.well-known/openid-configuration`.
 - **`set KEYCLOAK_CLIENT_SECRET in .env`**: step 4 was skipped.
+- **Sent back to the login page with "Could not renew your session"** (`?error=token_refresh_failed`): the refresh request failed without a 401 (backend down, or a certificate error on the backend). Open https://local.backend.brunorozendo.dev:9103/actuator/health to check.
+- **Sent back with "Your session has expired"** (`?error=session_expired`): normal after 30 days, after logout, or when you logged in before the refresh cookie existed. Sign in again.
 - **Code change not showing up (Podman)**: `podman compose up --build` rebuilds the image but keeps the old container. Add `--force-recreate`. Docker Compose recreates on its own.

@@ -30,6 +30,9 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'token_exchange_failed':
                 errorText = 'Failed to exchange authorization code. Please try again.';
                 break;
+            case 'token_refresh_failed':
+                errorText = 'Could not renew your session. Please sign in again.';
+                break;
             case 'google_unavailable':
                 errorText = 'Google services are temporarily unavailable. Please try again later.';
                 break;

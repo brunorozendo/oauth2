@@ -38,6 +38,13 @@ public class JwtConfig {
     public static final String TYPE_ACCESS = "access";
     public static final String TYPE_REFRESH = "refresh";
 
+    /** Web login only: the refresh token lives in its own HttpOnly cookie,
+     *  scoped to {@link #REFRESH_COOKIE_PATH} so the browser sends it to the
+     *  refresh endpoint and nowhere else (not on every API call, unlike
+     *  the access-token cookie). */
+    public static final String REFRESH_COOKIE_NAME = "REFRESH_TOKEN";
+    public static final String REFRESH_COOKIE_PATH = "/api/auth/session";
+
     private final SecretKey signingKey;
     private final int accessExpirationSeconds;
     private final int refreshExpirationSeconds;
@@ -129,6 +136,26 @@ public class JwtConfig {
         cookie.setHttpOnly(true);
         cookie.setSecure(cookieSecure);
         cookie.setPath("/");
+        cookie.setMaxAge(0);
+        cookie.setAttribute("SameSite", "Lax");
+        return cookie;
+    }
+
+    public Cookie createRefreshCookie(String refreshToken) {
+        Cookie cookie = new Cookie(REFRESH_COOKIE_NAME, refreshToken);
+        cookie.setHttpOnly(true);
+        cookie.setSecure(cookieSecure);
+        cookie.setPath(REFRESH_COOKIE_PATH);
+        cookie.setMaxAge(refreshExpirationSeconds);
+        cookie.setAttribute("SameSite", "Lax");
+        return cookie;
+    }
+
+    public Cookie createClearRefreshCookie() {
+        Cookie cookie = new Cookie(REFRESH_COOKIE_NAME, "");
+        cookie.setHttpOnly(true);
+        cookie.setSecure(cookieSecure);
+        cookie.setPath(REFRESH_COOKIE_PATH);
         cookie.setMaxAge(0);
         cookie.setAttribute("SameSite", "Lax");
         return cookie;

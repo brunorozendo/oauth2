@@ -104,9 +104,9 @@ async function refreshToken() {
         refreshButton.disabled = true;
         refreshButton.textContent = 'Refreshing...';
 
-        const response = await fetch(`${window.APP_CONFIG.backendUrl}/api/auth/refresh`, {
+        const response = await fetch(`${window.APP_CONFIG.backendUrl}/api/auth/session/refresh`, {
             method: 'POST',
-            credentials: 'include'
+            credentials: 'include'  // sends the REFRESH_TOKEN cookie
         });
 
         if (response.status === 401) {

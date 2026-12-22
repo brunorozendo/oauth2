@@ -124,9 +124,12 @@ public class OAuth2SuccessHandlerConfig {
                 return;
             }
 
-            // No mobile client — fall through to the legacy web cookie flow.
+            // No mobile client — web cookie flow: short-lived access token in
+            // AUTH_TOKEN, long-lived refresh token in REFRESH_TOKEN (only sent
+            // to /api/auth/session/refresh). Both HttpOnly: JavaScript can't read them.
             String accessToken = jwtConfig.generateAccessToken(userClaims);
             response.addCookie(jwtConfig.createAuthCookie(accessToken));
+            response.addCookie(jwtConfig.createRefreshCookie(jwtConfig.generateRefreshToken(userClaims)));
             response.sendRedirect(frontendOrigin + "/dashboard.html");
         };
     }

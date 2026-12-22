@@ -56,12 +56,14 @@ public class SecurityConfig {
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
-                        // /api/auth/user + /logout require a valid access token
-                        // (they identify the caller via JwtPrincipal). /exchange
+                        // /api/auth/user requires a valid access token (it
+                        // identifies the caller via JwtPrincipal). /exchange
                         // and /refresh are authenticated by possession of the
-                        // PKCE code or refresh token in the request body, so
-                        // they must be permitAll here.
-                        .requestMatchers("/api/auth/user", "/api/auth/logout").authenticated()
+                        // PKCE code or refresh token in the request body, and
+                        // /session/refresh by the REFRESH_TOKEN cookie, so they
+                        // must be permitAll here. /logout only clears cookies and
+                        // must work with an expired access token.
+                        .requestMatchers("/api/auth/user").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(e -> e
                         .defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
